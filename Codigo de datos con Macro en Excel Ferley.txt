@@ -1,0 +1,98 @@
+Option Explicit
+
+Function NumeroALetras(valor As Double) As String
+    Dim x As Object
+    Set x = CreateObject("Scripting.Dictionary")
+    x.Add 1, "uno": x.Add 2, "dos": x.Add 3, "tres": x.Add 4, "cuatro"
+    x.Add 5, "cinco": x.Add 6, "seis": x.Add 7, "siete": x.Add 8, "ocho"
+    x.Add 9, "nueve": x.Add 10, "diez": x.Add 11, "once": x.Add 12, "doce"
+    x.Add 13, "trece": x.Add 14, "catorce": x.Add 15, "quince": x.Add 16, "dieciséis"
+    x.Add 17, "diecisiete": x.Add 18, "dieciocho": x.Add 19, "diecinueve"
+    x.Add 20, "veinte": x.Add 30, "treinta": x.Add 40, "cuarenta"
+    x.Add 50, "cincuenta": x.Add 60, "sesenta": x.Add 70, "setenta"
+    x.Add 80, "ochenta": x.Add 90, "noventa": x.Add 100, "cien"
+
+    If valor <= 20 Then
+        NumeroALetras = x(valor)
+    ElseIf valor < 100 Then
+        If valor Mod 10 = 0 Then
+            NumeroALetras = x(valor)
+        Else
+            NumeroALetras = x(Int(valor \ 10) * 10) & " y " & x(valor Mod 10)
+        End If
+    Else
+        NumeroALetras = CStr(valor)
+    End If
+End Function
+
+Sub GenerarWordDescripcionLinderos()
+
+    Dim ws As Worksheet: Set ws = ActiveSheet
+    Dim ultimaFila As Long: ultimaFila = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    Dim fila As Long
+    
+    Dim WordApp As Object, WordDoc As Object
+    Set WordApp = CreateObject("Word.Application")
+    Set WordDoc = WordApp.Documents.Add
+    WordApp.Visible = True
+    
+    fila = 1
+    Do While fila <= ultimaFila
+        
+        ' Buscar encabezado DISTAN
+        If UCase(ws.Cells(fila, 1).Value) Like "*DISTAN*" Then
+            fila = fila + 1 ' Saltar encabezado
+            
+            ' Leer datos generales del predio (columna L, M, N)
+            Dim area As Double, terreno As String, fmi_predio As String
+            Dim area_letras As String
+            
+            area = ws.Cells(fila, 12).Value
+            terreno = ws.Cells(fila, 13).Value
+            fmi_predio = ws.Cells(fila, 14).Value
+            area_letras = UCase(NumeroALetras(Int(area)))
+            
+            ' Escribir encabezado
+            WordDoc.Paragraphs.Add
+            WordDoc.Paragraphs.Last.Range.Text = "DESCRIPCIÓN TÉCNICA DE LINDEROS"
+            WordDoc.Paragraphs.Add
+            WordDoc.Paragraphs.Last.Range.Text = "El Bien inmueble identificado catastralmente con referencia catastral No. " & terreno & _
+                " y folio de matrícula inmobiliaria " & fmi_predio & " presenta los siguientes linderos referenciados al Sistema de Referencia MAGNA SIRGAS, " & _
+                "con proyección cartográfica EPSG:9377 sistema de proyección ""Origen Único Nacional"":"
+            
+            ' Procesar filas hasta fila vacía
+            Do While ws.Cells(fila, 1).Value <> ""
+                Dim texto As String
+                texto = "POR EL " & UCase(ws.Cells(fila, 11).Value) & ":" & vbCrLf & _
+                        ws.Cells(fila, 10).Value & ": " & ws.Cells(fila, 6).Value & _
+                        " " & ws.Cells(fila, 7).Value & _
+                        " con una distancia de " & ws.Cells(fila, 1).Value & " m,"
+                
+                If Trim(ws.Cells(fila, 8).Value) <> "" Then
+                    texto = texto & " colindando con el predio identificado con referencia catastral No. " & ws.Cells(fila, 8).Value & _
+                            " y folio de matrícula inmobiliaria No. " & ws.Cells(fila, 9).Value & "."
+                End If
+                
+                WordDoc.Paragraphs.Add
+                WordDoc.Paragraphs.Last.Range.Text = texto
+                fila = fila + 1
+            Loop
+            
+            ' Párrafo final del predio
+            WordDoc.Paragraphs.Add
+            WordDoc.Paragraphs.Last.Range.Text = "De acuerdo con los anteriores linderos, el área del citado bien inmueble es de " & _
+                area_letras & " METROS CUADRADOS (" & area & " m2)."
+            
+            ' Salto de línea entre predios
+            WordDoc.Paragraphs.Add
+            WordDoc.Paragraphs.Last.Range.Text = vbCrLf
+            
+            ' Saltar 2 filas vacías hasta la siguiente tabla
+            fila = fila + 2
+        Else
+            fila = fila + 1
+        End If
+    Loop
+    
+    MsgBox "Documento generado con éxito en Word.ferley luna", vbInformation
+End Sub
